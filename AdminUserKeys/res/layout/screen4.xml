@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+    <EditText android:id="@+id/txtEnterKey" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="أدخل مفتاح التفعيل"/>
+    <Button android:id="@+id/btnActivate" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="تفعيل الحساب"/>
+    <TextView android:id="@+id/lblStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الحالة: غير نشط"/>
+    <TextView android:id="@+id/lblMyKey" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مفتاحك: "/>
+</LinearLayout>
