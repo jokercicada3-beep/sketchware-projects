@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+    <EditText android:id="@+id/txtNewUser" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="اسم المستخدم الجديد"/>
+    <EditText android:id="@+id/txtNewPass" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="كلمة المرور" android:inputType="textPassword"/>
+    <Spinner android:id="@+id/spRole" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <Button android:id="@+id/btnCreate" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="إنشاء الحساب"/>
+    <Button android:id="@+id/btnBack" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="العودة"/>
+</LinearLayout>
