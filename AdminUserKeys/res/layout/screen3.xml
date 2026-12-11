@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+    <ListView android:id="@+id/lstUsers" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <Button android:id="@+id/btnGenKey" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="إنشاء مفتاح جديد"/>
+    <Button android:id="@+id/btnDelUser" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="حذف المستخدم المحدد"/>
+    <Button android:id="@+id/btnToggleStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="تفعيل / تعطيل"/>
+    <TextView android:id="@+id/lblKeyOut" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="المفتاح المولّد: "/>
+</LinearLayout>
