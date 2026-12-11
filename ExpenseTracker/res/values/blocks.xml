@@ -1,0 +1,67 @@
+<blocks>
+    <block id="screen_init" type="procedures_defnoreturn">
+        <statement name="STACK">
+            <block type="tiny_db_getvalue">
+                <field name="TAG">expenses</field>
+                <field name="VALUE">expenses</field>
+            </block>
+            <block type="listview_setelements">
+                <field name="LISTVIEW">lstExpenses</field>
+                <field name="LIST">expenses</field>
+            </block>
+            <block type="procedures_call">
+                <mutation name="updateTotal"/>
+            </block>
+        </statement>
+    </block>
+    <block id="btn_add_click" type="button_ontouch">
+        <statement name="STACK">
+            <block type="controls_if">
+                <value name="IF">
+                    <block type="logic_operation">
+                        <field name="OP">AND</field>
+                        <value name="A">
+                            <block type="text_isempty">
+                                <value name="TEXT">
+                                    <block type="textbox_gettext"><field name="TEXTBOX">txtAmount</field></block>
+                                </value>
+                            </block>
+                        </value>
+                        <value name="B">
+                            <block type="logic_boolean"><field name="BOOL">FALSE</field></block>
+                        </value>
+                    </block>
+                </value>
+                <statement name="DO">
+                    <block type="lists_add">
+                        <list ref="expenses"/>
+                        <value name="ITEM">
+                            <block type="textbox_gettext"><field name="TEXTBOX">txtAmount</field></block>
+                        </value>
+                    </block>
+                    <block type="tiny_db_setvalue">
+                        <field name="TAG">expenses</field>
+                        <field name="VALUE">expenses</field>
+                    </block>
+                    <block type="listview_setelements">
+                        <field name="LISTVIEW">lstExpenses</field>
+                        <field name="LIST">expenses</field>
+                    </block>
+                    <block type="procedures_call"><mutation name="updateTotal"/></block>
+                    <block type="textbox_settext">
+                        <field name="TEXTBOX">txtAmount</field>
+                        <value name="TEXT"><block type="text"><field name="TEXT"></field></block></value>
+                    </block>
+                </statement>
+            </block>
+        </statement>
+    </block>
+    <block id="btn_clear_click" type="button_ontouch">
+        <statement name="STACK">
+            <block type="lists_clear"><list ref="expenses"/></block>
+            <block type="tiny_db_setvalue"><field name="TAG">expenses</field><field name="VALUE">expenses</field></block>
+            <block type="listview_setelements"><field name="LISTVIEW">lstExpenses</field><field name="LIST">expenses</field></block>
+            <block type="procedures_call"><mutation name="updateTotal"/></block>
+        </statement>
+    </block>
+</blocks>
