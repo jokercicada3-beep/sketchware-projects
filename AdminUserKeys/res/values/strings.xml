@@ -1,0 +1,6 @@
+<resources>
+    <string-array name="roles">
+        <item>Admin</item>
+        <item>User</item>
+    </string-array>
+</resources>
