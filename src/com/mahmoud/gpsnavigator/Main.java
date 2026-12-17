@@ -1,60 +1,18 @@
 package com.mahmoud.gpsnavigator;
 
 import android.app.Activity;
-import android.Manifest;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.location.Address;
-import android.location.Geocoder;
-import android.location.Location;
-import android.os.AsyncTask;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-
-import com.google.android.gms.location.FusedLocationProviderClient;
-import com.google.android.gms.location.LocationServices;
-import com.google.android.gms.maps.CameraUpdateFactory;
-import com.google.android.gms.maps.GoogleMap;
-import com.google.android.gms.maps.MapView;
-import com.google.android.gms.maps.OnMapReadyCallback;
-import com.google.android.gms.maps.model.LatLng;
-import com.google.android.gms.maps.model.MarkerOptions;
-import com.google.android.gms.maps.model.PolylineOptions;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-
-public class Main extends Activity implements OnMapReadyCallback, GoogleMap.OnMyLocationButtonClickListener, GoogleMap.OnMyLocationClickListener {
-
-    private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
-    private static final String DIRECTIONS_API_KEY = "YOUR_DIRECTIONS_API_KEY";
-    private static final String MAPS_API_KEY = "YOUR_GOOGLE_MAPS_API_KEY";
-
-    private MapView mapView;
-    private GoogleMap gMap;
-    private FusedLocationProviderClient fusedLocationClient;
-    private EditText searchEditText;
-    private Button locateButton;
-    private Button routeButton;
-    private LatLng currentLocation;
-    private LatLng destinationLocation;
+public class Main extends Activity {
+    private WebView webView;
+    private double currentLat = 0, currentLng = 0;
+    private boolean hasLocation = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,278 +23,133 @@ public class Main extends Activity implements OnMapReadyCallback, GoogleMap.OnMy
                 RelativeLayout.LayoutParams.MATCH_PARENT,
                 RelativeLayout.LayoutParams.MATCH_PARENT));
 
-        mapView = new MapView(this);
-        mapView.setId(1001);
-        RelativeLayout.LayoutParams mapParams = new RelativeLayout.LayoutParams(
+        webView = new WebView(this);
+        webView.setId(1001);
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT,
                 RelativeLayout.LayoutParams.MATCH_PARENT);
-        layout.addView(mapView, mapParams);
-
-        searchEditText = new EditText(this);
-        searchEditText.setId(1002);
-        searchEditText.setHint("ابحث عن عنوان...");
-        searchEditText.setPadding(16, 16, 16, 16);
-        searchEditText.setBackgroundColor(0xFFFFFFFF);
-        RelativeLayout.LayoutParams searchParams = new RelativeLayout.LayoutParams(
-                RelativeLayout.LayoutParams.MATCH_PARENT,
-                RelativeLayout.LayoutParams.WRAP_CONTENT);
-        searchParams.setMargins(16, 16, 16, 0);
-        searchParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        layout.addView(searchEditText, searchParams);
-
-        locateButton = new Button(this);
-        locateButton.setId(1003);
-        locateButton.setText("موقعي");
-        RelativeLayout.LayoutParams locateParams = new RelativeLayout.LayoutParams(
-                RelativeLayout.LayoutParams.WRAP_CONTENT,
-                RelativeLayout.LayoutParams.WRAP_CONTENT);
-        locateParams.setMargins(16, 80, 16, 0);
-        locateParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
-        locateParams.addRule(RelativeLayout.ALIGN_PARENT_END);
-        layout.addView(locateButton, locateParams);
-
-        routeButton = new Button(this);
-        routeButton.setId(1004);
-        routeButton.setText("أسرع طريق إلى الوجهة");
-        RelativeLayout.LayoutParams routeParams = new RelativeLayout.LayoutParams(
-                RelativeLayout.LayoutParams.WRAP_CONTENT,
-                RelativeLayout.LayoutParams.WRAP_CONTENT);
-        routeParams.setMargins(16, 16, 16, 16);
-        routeParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-        routeParams.addRule(RelativeLayout.CENTER_HORIZONTAL);
-        layout.addView(routeButton, routeParams);
+        layout.addView(webView, params);
 
         setContentView(layout);
 
-        mapView.onCreate(savedInstanceState);
-        mapView.getMapAsync(this);
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
+        settings.setGeolocationDatabasePath(getFilesDir().getPath() + "/geolocation");
 
-        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+        webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
 
-        locateButton.setOnClickListener(v -> requestMyLocation());
-
-        routeButton.setOnClickListener(v -> {
-            String query = searchEditText.getText().toString().trim();
-            if (query.isEmpty()) {
-                Toast.makeText(this, "الرجاء إدخال عنوان", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (currentLocation == null) {
-                Toast.makeText(this, "الرجاء تحديد موقعك الحالي أولاً", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            new GeocodeTask().execute(query);
-        });
+        webView.loadDataWithBaseURL(null, MAP_HTML, "text/html", "UTF-8", null);
     }
 
-    private void requestMyLocation() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, LOCATION_PERMISSION_REQUEST_CODE);
-            return;
-        }
-        if (gMap != null) {
-            gMap.setMyLocationEnabled(true);
-        }
-        fusedLocationClient.getLastLocation().addOnSuccessListener(this, location -> {
-            if (location != null) {
-                currentLocation = new LatLng(location.getLatitude(), location.getLongitude());
-                if (gMap != null) {
-                    gMap.moveCamera(CameraUpdateFactory.newLatLngZoom(currentLocation, 15f));
-                    gMap.addMarker(new MarkerOptions().position(currentLocation).title("موقعي الحالي"));
-                }
-            } else {
-                Toast.makeText(this, "تعذر جلب الموقع الحالي", Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
+    private class AndroidBridge {
+        private final Activity activity;
+        AndroidBridge(Activity activity) { this.activity = activity; }
 
-    @Override
-    public void onMapReady(GoogleMap googleMap) {
-        gMap = googleMap;
-        gMap.setOnMyLocationButtonClickListener(this);
-        gMap.setOnMyLocationClickListener(this);
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            gMap.setMyLocationEnabled(true);
+        @JavascriptInterface
+        public void setCurrentLocation(double lat, double lng) {
+            currentLat = lat;
+            currentLng = lng;
+            hasLocation = true;
+        }
+
+        @JavascriptInterface
+        public void showToast(String msg) {
+            activity.runOnUiThread(() -> Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
+        public String getCurrentLocation() {
+            return hasLocation ? currentLat + "," + currentLng : "";
         }
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            requestMyLocation();
-        }
-    }
-
-    @Override
-    public boolean onMyLocationButtonClick() {
-        requestMyLocation();
-        return true;
-    }
-
-    @Override
-    public void onMyLocationClick(@NonNull Location location) {
-        currentLocation = new LatLng(location.getLatitude(), location.getLongitude());
-        if (gMap != null) {
-            gMap.moveCamera(CameraUpdateFactory.newLatLngZoom(currentLocation, 15f));
-        }
-    }
-
-    private class GeocodeTask extends AsyncTask<String, Void, LatLng> {
-        @Override
-        protected LatLng doInBackground(String... params) {
-            try {
-                Geocoder geocoder = new Geocoder(Main.this, Locale.getDefault());
-                List<Address> addresses = geocoder.getFromLocationName(params[0], 1);
-                if (addresses != null && !addresses.isEmpty()) {
-                    Address addr = addresses.get(0);
-                    return new LatLng(addr.getLatitude(), addr.getLongitude());
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-            return null;
-        }
-
-        @Override
-        protected void onPostExecute(LatLng latLng) {
-            if (latLng != null) {
-                destinationLocation = latLng;
-                if (gMap != null) {
-                    gMap.clear();
-                    gMap.addMarker(new MarkerOptions().position(currentLocation).title("موقعي الحالي"));
-                    gMap.addMarker(new MarkerOptions().position(destinationLocation).title("الوجهة"));
-                    gMap.moveCamera(CameraUpdateFactory.newLatLngZoom(currentLocation, 12f));
-                }
-                new FetchRouteTask().execute();
-            } else {
-                Toast.makeText(Main.this, "لم يتم العثور على العنوان", Toast.LENGTH_SHORT).show();
-            }
-        }
-    }
-
-    private class FetchRouteTask extends AsyncTask<Void, Void, String> {
-        @Override
-        protected String doInBackground(Void... voids) {
-            try {
-                String origin = currentLocation.latitude + "," + currentLocation.longitude;
-                String dest = destinationLocation.latitude + "," + destinationLocation.longitude;
-                String urlStr = "https://maps.googleapis.com/maps/api/directions/json?" +
-                        "origin=" + URLEncoder.encode(origin, "UTF-8") +
-                        "&destination=" + URLEncoder.encode(dest, "UTF-8") +
-                        "&mode=driving" +
-                        "&alternatives=true" +
-                        "&key=" + DIRECTIONS_API_KEY;
-                URL url = new URL(urlStr);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("GET");
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    sb.append(line);
-                }
-                reader.close();
-                return sb.toString();
-            } catch (Exception e) {
-                e.printStackTrace();
-                return null;
-            }
-        }
-
-        @Override
-        protected void onPostExecute(String json) {
-            if (json == null) {
-                Toast.makeText(Main.this, "فشل في جلب المسار", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            try {
-                JSONObject root = new JSONObject(json);
-                JSONArray routes = root.getJSONArray("routes");
-                if (routes.length() == 0) {
-                    Toast.makeText(Main.this, "لا يوجد مسار متاح", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                JSONObject bestRoute = null;
-                long minDuration = Long.MAX_VALUE;
-                for (int i = 0; i < routes.length(); i++) {
-                    JSONObject route = routes.getJSONObject(i);
-                    JSONArray legs = route.getJSONArray("legs");
-                    JSONObject leg = legs.getJSONObject(0);
-                    JSONObject duration = leg.getJSONObject("duration");
-                    long val = duration.getLong("value");
-                    if (val < minDuration) {
-                        minDuration = val;
-                        bestRoute = route;
-                    }
-                }
-                if (bestRoute == null) bestRoute = routes.getJSONObject(0);
-                JSONArray legs = bestRoute.getJSONArray("legs");
-                JSONObject leg = legs.getJSONObject(0);
-                String startAddress = leg.getString("start_address");
-                String endAddress = leg.getString("end_address");
-                String distance = leg.getJSONObject("distance").getString("text");
-                String duration = leg.getJSONObject("duration").getString("text");
-
-                JSONArray steps = leg.getJSONArray("steps");
-                List<LatLng> points = new ArrayList<>();
-                points.add(currentLocation);
-                for (int i = 0; i < steps.length(); i++) {
-                    JSONObject step = steps.getJSONObject(i);
-                    JSONObject start = step.getJSONObject("start_location");
-                    points.add(new LatLng(start.getDouble("lat"), start.getDouble("lng")));
-                    JSONObject end = step.getJSONObject("end_location");
-                    points.add(new LatLng(end.getDouble("lat"), end.getDouble("lng")));
-                }
-                points.add(destinationLocation);
-
-                if (gMap != null) {
-                    gMap.clear();
-                    gMap.addMarker(new MarkerOptions().position(currentLocation).title("البداية: " + startAddress));
-                    gMap.addMarker(new MarkerOptions().position(destinationLocation).title("الوجهة: " + endAddress));
-                    PolylineOptions line = new PolylineOptions();
-                    line.addAll(points);
-                    line.width(10);
-                    line.color(0xFF0066FF);
-                    gMap.addPolyline(line);
-                    gMap.moveCamera(CameraUpdateFactory.newLatLngZoom(currentLocation, 12f));
-                }
-
-                Toast.makeText(Main.this, "المسار الأسرع: " + distance + " - المدة: " + duration, Toast.LENGTH_LONG).show();
-            } catch (Exception e) {
-                e.printStackTrace();
-                Toast.makeText(Main.this, "خطأ في تحليل المسار", Toast.LENGTH_SHORT).show();
-            }
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        mapView.onResume();
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        mapView.onPause();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        mapView.onDestroy();
-    }
-
-    @Override
-    public void onLowMemory() {
-        super.onLowMemory();
-        mapView.onLowMemory();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        mapView.onSaveInstanceState(outState);
-    }
+    private static final String MAP_HTML =
+        "<!DOCTYPE html>" +
+        "<html>" +
+        "<head>" +
+        "<meta charset='utf-8' />" +
+        "<meta name='viewport' content='width=device-width, initial-scale=1.0'>" +
+        "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' />" +
+        "<style>" +
+        "#map { height: 100vh; width: 100vw; }" +
+        ".controls { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000; background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); display: flex; gap: 8px; flex-wrap: wrap; }" +
+        "input[type=text] { flex: 1; min-width: 200px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }" +
+        "button { padding: 8px 14px; border: none; border-radius: 4px; background: #007bff; color: white; cursor: pointer; }" +
+        "button.secondary { background: #6c757d; }" +
+        "button:active { background: #0056b3; }" +
+        "#status { margin-top: 8px; font-size: 14px; color: #333; }" +
+        "</style>" +
+        "</head>" +
+        "<body>" +
+        "<div class='controls'>" +
+        "<input type='text' id='searchInput' placeholder='ابحث عن عنوان...' />" +
+        "<button id='btnSearch'>بحث</button>" +
+        "<button id='btnLocate' class='secondary'>موقعي</button>" +
+        "<button id='btnRoute'>أسرع طريق إلى الوجهة</button>" +
+        "<div id='status'>جاهز</div>" +
+        "</div>" +
+        "<div id='map'></div>" +
+        "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>" +
+        "<script>" +
+        "const map = L.map('map', { zoomControl: false }).setView([30.0444, 31.2357], 6);" +
+        "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);" +
+        "let currentMarker, destMarker, routeLine;" +
+        "let currentLatLng = null;" +
+        "let destLatLng = null;" +
+        "const status = document.getElementById('status');" +
+        "function setStatus(msg) { status.textContent = msg; }" +
+        "document.getElementById('btnLocate').onclick = function() {" +
+        "  setStatus('جاري تحديد موقعك...');" +
+        "  if (!navigator.geolocation) { setStatus('المتصفح لا يدعم تحديد الموقع'); return; }" +
+        "  navigator.geolocation.getCurrentPosition(function(pos) {" +
+        "    currentLatLng = [pos.coords.latitude, pos.coords.longitude];" +
+        "    if (AndroidBridge) AndroidBridge.setCurrentLocation(currentLatLng[0], currentLatLng[1]);" +
+        "    map.setView(currentLatLng, 15);" +
+        "    if (currentMarker) map.removeLayer(currentMarker);" +
+        "    currentMarker = L.marker(currentLatLng).addTo(map).bindPopup('موقعي الحالي').openPopup();" +
+        "    setStatus('تم تحديد موقعك الحالي');" +
+        "  }, function(err) { setStatus('فشل تحديد الموقع: ' + err.message); });" +
+        "};" +
+        "document.getElementById('btnSearch').onclick = async function() {" +
+        "  const q = document.getElementById('searchInput').value.trim();" +
+        "  if (!q) { setStatus('أدخل عنواناً'); return; }" +
+        "  setStatus('جاري البحث عن العنوان...');" +
+        "  try {" +
+        "    const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'ar' } });" +
+        "    const data = await res.json();" +
+        "    if (!data || data.length === 0) { setStatus('لم يتم العثور على العنوان'); return; }" +
+        "    const lat = parseFloat(data[0].lat);" +
+        "    const lon = parseFloat(data[0].lon);" +
+        "    destLatLng = [lat, lon];" +
+        "    map.setView(destLatLng, 15);" +
+        "    if (destMarker) map.removeLayer(destMarker);" +
+        "    destMarker = L.marker(destLatLng).addTo(map).bindPopup('الوجهة: ' + data[0].display_name).openPopup();" +
+        "    setStatus('تم العثور على الوجهة: ' + data[0].display_name);" +
+        "  } catch (e) { setStatus('خطأ في البحث: ' + e.message); }" +
+        "};" +
+        "document.getElementById('btnRoute').onclick = async function() {" +
+        "  if (!currentLatLng) { setStatus('الرجاء تحديد موقعك الحالي أولاً'); return; }" +
+        "  if (!destLatLng) { setStatus('الرجاء البحث عن وجهة أولاً'); return; }" +
+        "  setStatus('جاري حساب أسرع طريق...');" +
+        "  try {" +
+        "    const url = 'https://router.project-osrm.org/route/v1/driving/' + currentLatLng[1] + ',' + currentLatLng[0] + ';' + destLatLng[1] + ',' + destLatLng[0] + '?overview=full&geometries=polyline';" +
+        "    const res = await fetch(url);" +
+        "    const data = await res.json();" +
+        "    if (!data.routes || data.routes.length === 0) { setStatus('لا يوجد مسار متاح'); return; }" +
+        "    const route = data.routes[0];" +
+        "    const coords = route.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });" +
+        "    const distance = (route.distance / 1000).toFixed(2);" +
+        "    const duration = Math.round(route.duration / 60);" +
+        "    if (routeLine) map.removeLayer(routeLine);" +
+        "    routeLine = L.polyline(coords, { color: '#007bff', weight: 6 }).addTo(map);" +
+        "    map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });" +
+        "    setStatus('أسرع طريق: ' + distance + ' كم، المدة المتوقعة: ' + duration + ' دقيقة');" +
+        "  } catch (e) { setStatus('خطأ في حساب المسار: ' + e.message); }" +
+        "};" +
+        "</script>" +
+        "</body>" +
+        "</html>";
 }
